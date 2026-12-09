@@ -21,7 +21,7 @@ NS = "http://smartfit.uadeo.mx/ws"
 # Conexión: por defecto XAMPP (root sin contraseña). Cambiable con variables de entorno.
 DB_CONFIG = dict(
     host=os.getenv("SMARTFIT_DB_HOST", "127.0.0.1"),
-    port=int(os.getenv("SMARTFIT_DB_PORT", "3306")),
+    port=int(os.getenv("SMARTFIT_DB_PORT", "3307")),
     user=os.getenv("SMARTFIT_DB_USER", "root"),
     password=os.getenv("SMARTFIT_DB_PASS", ""),
     database=os.getenv("SMARTFIT_DB_NAME", "smartfit"),
