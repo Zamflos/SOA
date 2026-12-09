@@ -7,7 +7,8 @@ Ejecutar:
     pip install -r requirements.txt
     python app.py
 End Point:  POST http://127.0.0.1:5000/ws/smartfit   (Content-Type: application/xml)
-Cliente:    http://127.0.0.1:5000/
+Portal cliente: http://127.0.0.1:5000/
+Cliente pruebas: http://127.0.0.1:5000/dev
 """
 import os
 
@@ -201,7 +202,14 @@ def descargar_xsd(nombre):
 
 
 @app.route("/")
-def cliente():
+def portal_cliente():
+    """Portal del socio (cliente final)."""
+    return send_from_directory(os.path.join(BASE, "cliente"), "portal.html")
+
+
+@app.route("/dev")
+def cliente_desarrollo():
+    """Cliente de pruebas para el desarrollador / dueño."""
     return send_from_directory(os.path.join(BASE, "cliente"), "index.html")
 
 
