@@ -1,6 +1,6 @@
 # SOA - Smart Fit Web Service
 
-Proyecto de E-Marketing y SOA
+Proyecto de E-Marketing y SOA  
 Proyecto que incluye dos en uno para el entregable final de las materias de E-Marketing y SOA.
 
 ## Requisitos
@@ -51,9 +51,18 @@ set SMARTFIT_DB_NAME=smartfit
    python app.py
    ```
 
-4. Abre el navegador en:
-   - Cliente: http://127.0.0.1:5000/
+4. Abre el navegador:
+   - **Portal del cliente (socios)**: http://127.0.0.1:5000/
+   - **Cliente de pruebas (desarrollador)**: http://127.0.0.1:5000/dev
    - Endpoint del Web Service: POST http://127.0.0.1:5000/ws/smartfit
+
+## Portal del Cliente
+
+El portal en `/` permite al socio:
+- Ingresar con su número de socio
+- Ver su membresía y segmento de marketing (Nuevo, Activo, Frecuente, En riesgo, Inactivo)
+- Recibir alertas personalizadas según su segmento
+- Ver y canjear promociones calculadas desde la base de datos
 
 ## Solución de problemas comunes
 
@@ -70,7 +79,8 @@ El frontend se sirve estáticamente. La conexión a la BD ocurre solo cuando se 
 
 ## Estructura
 
-- `soa/app.py` - Backend Flask (Web Service SOAP-like con XML)
-- `soa/cliente/index.html` - Cliente web para probar las operaciones
+- `soa/app.py` - Backend Flask (Web Service con XML + rutas de frontend)
+- `soa/cliente/portal.html` - Portal del socio (marketing personalizado)
+- `soa/cliente/index.html` - Cliente de pruebas para el desarrollador
 - `soa/xml/` - Esquemas XSD de solicitud y respuesta
 - `database/` - Scripts SQL y datos de ejemplo
