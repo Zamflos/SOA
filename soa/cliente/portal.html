@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Fit · Mi Cuenta</title>
+<style>
+:root{--ink:#14161A;--paper:#F7F8FA;--line:#E4E7EB;--muted:#6B7280;--yellow:#FFC400;--ok:#059669;--bad:#DC2626;--card:#FFFFFF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--ink);border-bottom:5px solid var(--yellow);padding:1rem 1.25rem;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;color:var(--yellow);font:800 1.6rem/1 Arial,sans-serif;letter-spacing:-.5px}
+header a{color:#B8BEC6;font-size:.85rem;text-decoration:none}
+main{max-width:960px;margin:1.5rem auto;padding:0 1.25rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1.25rem;margin-bottom:1.25rem;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h2{margin:0 0 .75rem;font-size:1.25rem}
+.login{max-width:420px;margin:3rem auto;text-align:center}
+.login input{width:100%;padding:.75rem;font-size:1.1rem;border:2px solid #D1D5DB;border-radius:8px;margin:.5rem 0 1rem}
+.login button,.btn{padding:.7rem 1.4rem;font:700 1rem Arial,sans-serif;background:var(--yellow);border:2px solid var(--ink);border-radius:8px;cursor:pointer}
+.btn:hover{filter:brightness(1.05)}
+.btn.secondary{background:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.badge{display:inline-block;padding:.2rem .7rem;border-radius:99px;font-weight:700;font-size:.85rem;border:1.5px solid}
+.badge.nuevo{background:#DBEAFE;color:#1D4ED8;border-color:#93C5FD}
+.badge.activo{background:#D1FAE5;color:#065F46;border-color:#6EE7B7}
+.badge.frecuente{background:#FEF3C7;color:#92400E;border-color:#FCD34D}
+.badge.riesgo{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5}
+.badge.inactivo{background:#F3F4F6;color:#4B5563;border-color:#D1D5DB}
+.promo{border:2px solid var(--ink);border-radius:12px;padding:1rem;margin-bottom:.9rem;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.promo .info{flex:1}
+.promo .pct{font-size:1.4rem;font-weight:800;color:var(--ok)}
+.alert{background:#FFFBEB;border-left:4px solid var(--yellow);padding:.9rem 1rem;border-radius:8px;margin-bottom:1rem}
+.hidden{display:none}
+.err{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>SMART FIT</h1>
+  <a href="/dev">Herramienta de desarrollo</a>
+</header>
+<main>
+  <!-- Login -->
+  <section id="login" class="card login">
+    <h2>Ingresa a tu cuenta</h2>
+    <p style="color:var(--muted);margin:0 0 1rem">Usa tu número de socio para ver tu información y promociones personalizadas.</p>
+    <input id="userId" type="text" inputmode="numeric" placeholder="Número de socio" value="23050292">
+    <button id="entrar">Entrar</button>
+    <div id="loginErr" class="err" style="margin-top:.8rem"></div>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="dashboard" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Hola, <span id="nombre">—</span></h2>
+        <button class="btn secondary" id="salir">Salir</button>
+      </div>
+      <div style="margin-top:.6rem">
+        <span class="badge" id="segmentoBadge">Segmento</span>
+        <span style="margin-left:.8rem;color:var(--muted)" id="planInfo"></span>
+      </div>
+    </div>
+
+    <div id="alerta" class="alert hidden"></div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Tu membresía</h2>
+        <dl id="datosSocio" style="margin:0"></dl>
+      </div>
+      <div class="card">
+        <h2>Promociones para ti</h2>
+        <div id="promos"><p style="color:var(--muted)">Cargando…</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const NS = "http://smartfit.uadeo.mx/ws";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&","<":"<",">":">",'"':""","'":"&#39;"}[c]));
+
+let currentUser = null;
+
+async function callWS(operacion, params) {
+  const pxml = Object.entries(params)
+    .map(([k,v]) => `    <${k}>${esc(v)}</${k}>`).join("\n");
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<SolicitudSmartFit xmlns="${NS}">\n  <operacion>${operacion}</operacion>\n  <parametros>\n${pxml}\n  </parametros>\n</SolicitudSmartFit>`;
+  const r = await fetch("/ws/smartfit", {
+    method: "POST",
+    headers: {"Content-Type": "application/xml"},
+    body: xml
+  });
+  const text = await r.text();
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error("Respuesta XML inválida");
+  return doc;
+}
+
+function txt(node, tag) {
+  return node.getElementsByTagNameNS(NS, tag)[0]?.textContent ?? "";
+}
+
+function showAlert(segmento) {
+  const el = $("#alerta");
+  const msgs = {
+    "Nuevo": "¡Bienvenido! Tenemos una oferta especial de bienvenida para ti.",
+    "Activo": "Gracias por entrenar con nosotros. ¡Mira las promociones activas!",
+    "Frecuente": "¡Eres un socio frecuente! Disfruta recompensas por tu constancia.",
+    "En riesgo": "Te extrañamos. Vuelve a entrenar y aprovecha un descuento especial.",
+    "Inactivo": "Reactiva tu membresía y obtén hasta 50% de descuento."
+  };
+  if (msgs[segmento]) {
+    el.textContent = msgs[segmento];
+    el.classList.remove("hidden");
+  } else el.classList.add("hidden");
+}
+
+async function loadDashboard(userId) {
+  try {
+    const mem = await callWS("consultarMembresia", {userId});
+    const codigo = txt(mem, "codigo");
+    if (codigo !== "200") {
+      throw new Error(txt(mem, "mensaje") || "No se pudo consultar la membresía");
+    }
+    const socio = mem.getElementsByTagNameNS(NS, "socio")[0];
+    const nombre = txt(socio, "nombre");
+    const segmento = txt(socio, "segmento") || "Activo";
+    const plan = txt(socio, "plan");
+    const sucursal = txt(socio, "sucursal");
+    const accesos = txt(socio, "accesos");
+    const rutinas = txt(socio, "rutinasCompletadas");
+    const activa = txt(socio, "membresiaActiva") === "true";
+
+    currentUser = {userId, nombre, segmento};
+
+    $("#nombre").textContent = nombre;
+    const badge = $("#segmentoBadge");
+    badge.textContent = segmento;
+    badge.className = "badge " + segmento.toLowerCase().replace(" ", "");
+    $("#planInfo").textContent = `${plan} · ${sucursal}`;
+
+    $("#datosSocio").innerHTML = `
+      <dt style="color:var(--muted)">Número de socio</dt><dd style="margin:0;font-weight:600">${esc(userId)}</dd>
+      <dt style="color:var(--muted)">Plan</dt><dd style="margin:0;font-weight:600">${esc(plan)}</dd>
+      <dt style="color:var(--muted)">Sucursal</dt><dd style="margin:0;font-weight:600">${esc(sucursal)}</dd>
+      <dt style="color:var(--muted)">Membresía</dt><dd style="margin:0;font-weight:600">${activa ? "Activa" : "Inactiva"}</dd>
+      <dt style="color:var(--muted)">Accesos</dt><dd style="margin:0;font-weight:600">${esc(accesos)}</dd>
+      <dt style="color:var(--muted)">Rutinas</dt><dd style="margin:0;font-weight:600">${esc(rutinas)}</dd>
+    `;
+
+    showAlert(segmento);
+
+    // Promociones
+    const prom = await callWS("consultarPromociones", {userId});
+    const mk = prom.getElementsByTagNameNS(NS, "marketing")[0];
+    const promos = mk ? [...mk.getElementsByTagNameNS(NS, "promocion")] : [];
+    const box = $("#promos");
+    if (!promos.length) {
+      box.innerHTML = `<p style="color:var(--muted)">No hay promociones disponibles en este momento.</p>`;
+    } else {
+      box.innerHTML = promos.map(p => `
+        <div class="promo">
+          <div class="info">
+            <div style="font-weight:700">${esc(txt(p,"titulo"))} <span class="pct">${esc(txt(p,"descuentoPct"))}%</span></div>
+            <div style="margin:.3rem 0;color:var(--muted)">${esc(txt(p,"descripcion"))}</div>
+            <small>Código <b>${esc(txt(p,"codigo"))}</b> · hasta ${esc(txt(p,"vigenteHasta"))}</small>
+          </div>
+          <button class="btn" data-codigo="${esc(txt(p,"codigo"))}">Canjear</button>
+        </div>
+      `).join("");
+    }
+
+    $("#login").classList.add("hidden");
+    $("#dashboard").classList.remove("hidden");
+  } catch (e) {
+    $("#loginErr").textContent = e.message;
+  }
+}
+
+$("#entrar").addEventListener("click", () => {
+  const uid = $("#userId").value.trim();
+  if (!uid) return;
+  $("#loginErr").textContent = "";
+  loadDashboard(uid);
+});
+
+$("#salir").addEventListener("click", () => {
+  currentUser = null;
+  $("#dashboard").classList.add("hidden");
+  $("#login").classList.remove("hidden");
+  $("#userId").value = "";
+});
+
+$("#promos").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-codigo]");
+  if (!btn || !currentUser) return;
+  btn.disabled = true;
+  btn.textContent = "Canjeando…";
+  try {
+    const res = await callWS("canjearPromocion", {userId: currentUser.userId, codigo: btn.dataset.codigo});
+    const msg = txt(res, "mensaje");
+    alert(msg);
+    if (txt(res, "codigo") === "201") {
+      loadDashboard(currentUser.userId); // recargar
+    } else {
+      btn.disabled = false;
+      btn.textContent = "Canjear";
+    }
+  } catch {
+    btn.disabled = false;
+    btn.textContent = "Canjear";
+  }
+});
+</script>
+</body>
+</html>
